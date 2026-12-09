@@ -1,0 +1,3 @@
+# Only for local Python checks of web/python. The website loads packages through Pyodide.
+pandas>=2.0
+numpy>=1.26

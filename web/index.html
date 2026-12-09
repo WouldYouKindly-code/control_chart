@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="기능성분 공정·로트 품질 모니터링: 원료·반제품·완제품 관리도를 브라우저에서 그리는 도구">
+    <title>CSV Lab · 기능성분 관리도</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./js/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">
+        <span class="brand-icon">▥</span> CSV Lab
+      </a>
+    </header>
+    <main>
+      <div id="runtime-status" class="runtime-status" role="status" aria-live="polite">
+        <span id="runtime-message">분석 환경을 준비하고 있습니다. 첫 실행에는 인터넷 연결이 필요합니다.</span>
+        <button id="retry-runtime" class="secondary" hidden>다시 불러오기</button>
+      </div>
+      <script>
+        // app.js(모듈)를 못 불러오면 첫 안내 문구에서 멈추므로, 일반 스크립트로 원인을 알려줍니다.
+        (function () {
+          var message = document.getElementById('runtime-message');
+          var status = document.getElementById('runtime-status');
+          function fail(text) {
+            message.textContent = text;
+            status.classList.add('error');
+          }
+          if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+            fail('파일을 직접 열면(file:// 등) 실행되지 않습니다. 프로젝트 폴더에서 "python -m http.server 8000 --directory web" 실행 후 http://localhost:8000 으로 접속하세요.');
+            return;
+          }
+          setTimeout(function () {
+            if (!window.csvLabStarted) {
+              fail('화면 스크립트를 불러오지 못했습니다. Ctrl+F5로 강력 새로고침하거나 최신 브라우저에서 다시 열어주세요.');
+            }
+          }, 15000);
+        })();
+      </script>
+      <noscript>
+        <p class="alert error">이 분석 도구는 JavaScript가 필요합니다. 브라우저 설정에서 활성화해주세요.</p>
+      </noscript>
+      <section id="upload-panel" class="panel upload-panel" aria-labelledby="upload-title">
+        <h1 id="upload-title">CSV 불러오기</h1>
+        <p class="upload-help">데이터 명세서 형식(date, product, lot, parent_lot, stage, item, sample_no, value, unit, LSL, USL, spec_basis) · 단위 mg/g 행만 분석 · UTF-8 또는 CP949 · 여러 파일 가능, 합계 5 MB</p>
+        <label class="dropzone disabled" id="dropzone">
+          <span class="upload-icon">＋</span>
+          <strong id="upload-prompt">CSV 파일을 선택하거나 여기에 놓으세요</strong>
+          <span id="file-name"></span>
+          <input id="file" type="file" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택" disabled>
+        </label>
+      </section>
+      <div id="alert" class="alert" role="status" aria-live="polite" hidden></div>
+      <section id="issues-panel" class="panel" aria-labelledby="issues-title" hidden>
+        <h2 id="issues-title">입력 데이터 점검</h2>
+        <p id="issues-note" class="hint"></p>
+        <div class="alert-table-wrap" id="issues-wrap">
+          <table class="alert-table" aria-labelledby="issues-title">
+            <thead>
+              <tr><th scope="col">구분</th><th scope="col">파일</th><th scope="col">행</th><th scope="col">필드</th><th scope="col">내용</th></tr>
+            </thead>
+            <tbody id="issues-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="settings-title">
+        <div class="section-head">
+          <h2 id="settings-title">관리도 설정</h2>
+          <div class="actions" style="flex-wrap:wrap">
+            <label class="field">
+              제품
+              <select id="product" disabled>
+                <option>CSV를 불러오세요</option>
+              </select>
+            </label>
+            <label class="field">
+              관리도 종류
+              <select id="stage" disabled>
+                <option value="원료_CoA">원료 CoA별</option>
+                <option value="원료_수입검사">원료 수입검사별</option>
+                <option value="반제품">반제품 검사별</option>
+                <option value="완제품">완제품 검사별</option>
+              </select>
+            </label>
+            <label class="field">
+              관리한계 계산
+              <select id="method" disabled>
+                <option value="a2r">X̿ ± A₂R̄</option>
+                <option value="mr">이동범위 (로트 간 변동 반영)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p id="setup-info" class="hint">CSV를 불러오면 제품별 기능성분(mg/g) 데이터를 찾습니다.</p>
+      </section>
+      <section class="panel" aria-labelledby="chart-title">
+        <h2 id="chart-title">기능성분 함량 관리도</h2>
+        <section id="data-alerts" class="data-alerts" aria-labelledby="alerts-title" hidden>
+          <h3 id="alerts-title">알람</h3>
+          <div class="alert-table-wrap" id="alert-table-wrap">
+            <table class="alert-table" aria-labelledby="alerts-title">
+              <thead id="alert-head"></thead>
+              <tbody id="alert-levels"></tbody>
+            </table>
+          </div>
+          <button id="alerts-more" class="subtle alerts-more" type="button" aria-expanded="false" aria-controls="alert-levels" hidden>더 보기</button>
+          <p id="alert-note" class="hint"></p>
+        </section>
+        <div id="charts" class="charts" aria-busy="false">
+          <div class="empty">CSV를 불러오면 기능성분 관리도가 표시됩니다.</div>
+        </div>
+        <div class="chart-footer">
+          <span>
+            <i class="legend" style="background:#2f6fdf"></i>로트 평균
+            <i class="legend" style="background:#d64545"></i>X̄ 이상·규격 이탈
+            <i class="legend" style="background:#e08a1e"></i>R 관리도 이탈
+          </span>
+          <span>드래그: 구간 확대 · 더블클릭: 원래 크기 · 점에 마우스를 올리면 로트·날짜·값</span>
+        </div>
+        <p class="hint">로트 하나가 부분군 하나입니다(로트당 측정 1회면 X-Rs). 관리한계 계산 — X̿ ± A₂R̄: 로트 안 산포 기준(로트 간 차이가 크면 이탈이 많아짐) / 이동범위: 로트 평균의 이동범위 MR̄/1.128(로트 간 변동을 정상 산포로 인정, qc_monitor 원본 방식). R 관리도는 두 방식 모두 D₄R̄·D₃R̄이며, 로트마다 n이 다르면 그 로트의 n으로 계단형 한계를 그립니다. 관리한계는 처음 <span id="baseline-n">20</span>개 로트로 정한 뒤 고정합니다. 판정: 관리한계 밖, 연속 9점 한쪽, 연속 6점 상승·하강, 3점 중 2점 ±2σ 밖, R 관리도 이탈, 규격 이탈.</p>
+      </section>
+      <footer>파일은 브라우저에서만 처리되며, 새로고침하면 데이터와 결과가 사라집니다.</footer>
+    </main>
+  </body>
+</html>
