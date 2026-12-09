@@ -86,4 +86,6 @@ qc_monitor의 보고서 화면, 알람 CSV 내려받기, 원료 CoA·수입검�
 
 ## GitHub Pages 배포
 
-`web/` 폴더만 정적 사이트로 배포하면 됩니다. 모든 경로가 상대 경로입니다.
+배포 주소: https://wouldyoukindly-code.github.io/control_chart/
+
+`.github/workflows/pages.yml`이 `web/` 폴더를 그대로 배포합니다(빌드 없음). `main`에 `web/` 변경을 push하면 자동으로 다시 배포되고, Actions 탭의 **Deploy Pages → Run workflow**로 수동 실행도 됩니다. 저장소 Settings → Pages의 Source는 **GitHub Actions**입니다.
