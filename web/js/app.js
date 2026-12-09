@@ -7,6 +7,8 @@ import {
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const PLOTLY_URL = 'https://cdn.plot.ly/plotly-4.1.1.min.js';
 const PLOTLY_TIMEOUT_MS = 90_000;
+// 처음 열었을 때 보여 줄 예시 데이터 (web/sample 폴더). 다른 CSV를 올리면 그 파일로 바뀝니다.
+const EXAMPLE = { file: 'vitaminC_1000mg_data.csv', product: '비타민 C 1000mg', stage: '반제품' };
 
 // 화면 상태는 여기서 관리하고, 표·카드 생성은 views.js, 계산과 그래프 모양은 Python(qc 패키지)에 맡깁니다.
 const state = {
@@ -72,22 +74,42 @@ async function loadFiles(fileList) {
     if (size > MAX_FILE_BYTES) throw new Error('CSV는 합쳐서 5 MB 이하로 올려주세요.');
     const payload = [];
     for (const file of files) payload.push({ name: file.name, text: await readCsvFile(file) });
-    showRuntime('CSV 처리 중…');
-    state.data = await client.request('load', { files: payload });
-    const names = files.map(file => file.name).join(', ');
-    $('upload-panel').classList.add('compact');
-    $('upload-prompt').textContent = 'CSV 바꾸기';
-    $('file').setAttribute('aria-label', '다른 CSV 파일 선택');
-    $('file-name').textContent = names;
-    $('file-name').title = names;
-    $('baseline-n').textContent = state.data.baselineN;
-    showAlert(`기능성분(mg/g) ${state.data.rows}행을 분석했습니다.${state.data.skipped ? ` 물성·미생물·중금속 등 다른 항목 ${state.data.skipped}행은 건너뛰었습니다.` : ''}`);
-    renderIssues(state.data);
-    renderProducts(state.data, $('product').value);
-    renderStageOptions(currentProduct());
-    await refresh();
+    await loadPayload(payload, files.map(file => file.name).join(', '));
   });
   $('file').value = '';
+}
+
+// 읽은 CSV를 Python에 넘기고 화면을 다시 그립니다. (업로드와 예시 데이터가 함께 씁니다)
+async function loadPayload(payload, label, choose = {}) {
+  showRuntime('CSV 처리 중…');
+  state.data = await client.request('load', { files: payload });
+  $('upload-panel').classList.add('compact');
+  $('upload-prompt').textContent = 'CSV 바꾸기';
+  $('file').setAttribute('aria-label', '다른 CSV 파일 선택');
+  $('file-name').textContent = label;
+  $('file-name').title = label;
+  $('baseline-n').textContent = state.data.baselineN;
+  showAlert(`기능성분(mg/g) ${state.data.rows}행을 분석했습니다.${state.data.skipped ? ` 물성·미생물·중금속 등 다른 항목 ${state.data.skipped}행은 건너뛰었습니다.` : ''}`);
+  renderIssues(state.data);
+  renderProducts(state.data, choose.product ?? $('product').value);
+  if (choose.stage) $('stage').value = choose.stage;
+  renderStageOptions(currentProduct());
+  await refresh();
+}
+
+// 처음 열면 예시 데이터(비타민C · 반제품)를 보여 줍니다. 실패해도 업로드는 그대로 쓸 수 있습니다.
+async function loadExample() {
+  await runTask(async () => {
+    let text;
+    try {
+      const response = await fetch(new URL(`../sample/${EXAMPLE.file}`, import.meta.url));
+      if (!response.ok) return;
+      text = await response.text();
+    } catch {
+      return;
+    }
+    await loadPayload([{ name: EXAMPLE.file, text }], `예시 데이터: ${EXAMPLE.file}`, EXAMPLE);
+  });
 }
 
 function clearChart(message) {
@@ -200,6 +222,7 @@ async function initialize() {
     showRuntime(`${error.message} 연결을 확인한 뒤 다시 불러오세요.`, true);
   }
   updateControls();
+  if (state.ready && !state.data) await loadExample();
 }
 
 function bindEvents() {

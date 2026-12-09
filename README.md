@@ -24,7 +24,8 @@ python -m http.server 8000 --directory web
 브라우저에서 `http://localhost:8000`을 엽니다. 파일 더블클릭(`file://`)으로는 실행되지 않습니다.
 첫 접속에는 Pyodide·pandas·Plotly 다운로드(인터넷 연결)가 필요합니다.
 
-예시 데이터: `sample/vitaminC_1000mg_data.csv`, `sample/MSM_tablet_data.csv`
+예시 데이터: `web/sample/vitaminC_1000mg_data.csv`, `web/sample/MSM_tablet_data.csv`
+처음 열면 비타민C 반제품 관리도가 예시로 바로 보입니다(`app.js`의 `EXAMPLE`). 다른 CSV를 올리면 그 파일로 바뀝니다.
 (qc_monitor의 data 폴더 파일에서 기능성분 행을 단계별 n이 같도록 줄인 것: 원료_CoA 1 · 원료_수입검사 2 · 반제품 3 · 완제품 3, sample_no가 큰 측정값부터 삭제)
 
 ## 입력 CSV
@@ -66,6 +67,7 @@ project/
 ├── web/
 │   ├── index.html             화면 구조
 │   ├── style.css              스타일
+│   ├── sample/                예시 CSV (첫 화면에 자동 표시)
 │   ├── js/
 │   │   ├── app.js             화면 상태·이벤트·분석 요청·크게 보기
 │   │   ├── views.js           입력 점검·알람 표·관리도 카드 표시
@@ -78,7 +80,6 @@ project/
 │           ├── spc.py         관리도·판정 규칙·공정능력 (A₂R̄ / 이동범위 두 방식, n 반영)
 │           ├── load.py        CSV 점검 (폴더 대신 업로드 문자열을 읽도록 수정)
 │           └── charts.py      관리도 그리기 (matplotlib PNG → Plotly, 이상점 라벨 박스 대신 마우스 표시)
-├── sample/                    예시 CSV
 └── README.md
 ```
 
